@@ -425,7 +425,7 @@
 
         const STORAGE_KEY = 'opa_sgcc_registered_members_v1';
         // පියවර 1 හිදී ලැබුණු ඔබේ Google Apps Script Web App URL එක මෙතැනට Paste කරන්න
-        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzJkqBJt2_rtDgI4vM7kmy-ZBlLsrzSc1hx6wIwsobAt1HuUwediGRE7R_dj7_H-nmUFg/exec'; 
+        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxXwpTfWeZbLWHGtm8FtUsP5jWKLoVg4k6PGP6HVBgxlSBVqWjwUQJc7Z7zBhm9KH1qoA/exec'; 
         let currentPhotoDataUrl = DEFAULT_AVATAR;
         let qrCodeInstance = null;
         let editingExistingId = null;
@@ -656,23 +656,43 @@ if (qrContainer) {
                 renderRegistryTable();
                 editingExistingId = null;
 
-                // Google Sheet එකට දත්ත යැවීම (Cloud Sync)
-                if (GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.startsWith('http')) {
-                    fetch(GOOGLE_SCRIPT_URL, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({
-                            displayId: record.displayId,
-                            name: record.name,
-                            designation: record.designation,
-                            year: record.year,
-                            prefectRank: record.rankCode,
-                            memberNo: record.memberNo,
-                            phone: record.phone,
-                            email: record.email
-                        })
-                    }).catch(err => console.warn("Cloud sync error:", err));
+                // Google Sheet Cloud Sync (Server-generated Member No & ID)
+  if (GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.startsWith('http')) {
+    const latestRecord = members.find(m => m.id === editingExistingId) || members[0];
+
+    fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        displayId: record.displayId,
+        name: record.name,
+        designation: record.designation,
+        year: record.year,
+        prefectRank: record.rankCode,
+        memberNo: record.memberNo,
+        phone: record.phone,
+        email: record.email
+      })
+    })
+      .then(res => res.json())
+      .then(result => {
+        if (result && result.status === 'ok' && result.memberId) {
+          if (latestRecord) {
+            latestRecord.memberNo = result.memberNo;
+            latestRecord.displayId = result.memberId;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+            renderRegistryTable();
+          }
+          window.displayId = result.memberId;
+          const idInput = document.getElementById('memberId') || document.getElementById('displayId');
+          if (idInput) idInput.value = result.memberId;
+          const noInput = document.getElementById('memberNo');
+          if (noInput) noInput.value = result.memberNo;
+          if (typeof updateLiveCard === 'function') updateLiveCard();
+        }
+      })
+      .catch(err => console.warn('Cloud sync error:', err));
+  
                     showToast(`Saved ${name} (${displayId}) & synced to Google Sheet!`);
                 } else {
                     showToast(`Saved ${name} (${displayId}) to local registry.`);
