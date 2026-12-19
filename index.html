@@ -609,7 +609,7 @@ if (qrContainer) {
         }
 
         // Save Current Form Entry to Registry
-        function saveMemberToRegistry() {
+        async function saveMemberToRegistry() {
             const name = document.getElementById('fullName').value.trim();
             if (!name) {
                 showToast("Please enter the member's full name.");
