@@ -335,14 +335,14 @@
 </div>
 
                         <!-- Member Details (Larger Typography, Tighter Spacing) -->
-                        <div class="w-full space-y-1 my-1">
-                            <h3 id="cardName" class="text-[26px] font-extrabold text-navy tracking-wide leading-tight px-1">M. N. PERERA</h3>
-                            <p id="cardDesignation" class="text-[14.5px] font-extrabold text-forest tracking-wide leading-snug px-1">EXECUTIVE COMMITTEE MEMBER</p>
-                            <div class="inline-block bg-navy/5 border border-navy/25 rounded-md px-3.5 py-0.5 mt-1">
-                                <p id="cardMemberId" class="font-mono text-[16px] font-extrabold text-navy tracking-widest">OPAGCC2023001F</p>
-                            </div>
-                            <p class="text-[10px] font-bold text-slate-600 uppercase tracking-wider leading-tight pt-1">VALID FOR OFFICIAL EVENTS<br>MEMBERSHIP CARD</p>
-                        </div>
+<div class="w-full space-y-1 my-1">
+    <h3 id="cardName" class="text-[26px] font-extrabold text-navy tracking-wide leading-tight px-1">M. N. PERERA</h3>
+    <p id="cardDesignation" class="text-[14.5px] font-extrabold text-forest tracking-wide leading-snug px-1">EXECUTIVE COMMITTEE MEMBER</p>
+    <div class="id-badge-box inline-flex items-center justify-center bg-navy/5 border border-navy/25 rounded-md px-3.5 h-[30px] mt-1">
+        <span id="cardMemberId" class="font-mono text-[16px] font-extrabold text-navy tracking-widest leading-none m-0 block">OPAGCC2023001F</span>
+    </div>
+    <p class="text-[10px] font-bold text-slate-600 uppercase tracking-wider leading-tight pt-1">VALID FOR OFFICIAL EVENTS<br>MEMBERSHIP CARD</p>
+</div>
 
                         <!-- Signatures, Barcode & QR Code Footer Row -->
                         <div class="w-full pt-2 border-t border-slate-200 flex items-end justify-between gap-1.5">
@@ -494,11 +494,11 @@
             document.getElementById('cardPhoto').src = currentPhotoDataUrl;
             document.getElementById('formPhotoPreview').src = currentPhotoDataUrl;
 
-            // Generate Live Barcode
+            // Generate Live Barcode 
             try {
                 JsBarcode("#cardBarcode", barcodeId, {
                     format: "CODE128",
-                    lineColor: "#0f1f3d",
+                    lineColor: "##0f1f3d",
                     width: 1.15,
                     height: 28,
                     displayValue: true,
