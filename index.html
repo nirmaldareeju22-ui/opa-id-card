@@ -656,44 +656,50 @@ if (qrContainer) {
                 renderRegistryTable();
                 editingExistingId = null;
 
-                // Google Sheet Cloud Sync (Server-generated Member No & ID)
-  if (GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.startsWith('http')) {
-    const latestRecord = members.find(m => m.id === editingExistingId) || members[0];
+                // Google Sheet Cloud Sync (Wait for server-generated Member No & ID BEFORE PDF)
+                if (GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.startsWith('http')) {
+                    const latestRecord = members[0];
+                    showToast("Syncing official ID with Google Sheet...");
 
-    fetch(GOOGLE_SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        displayId: record.displayId,
-        name: record.name,
-        designation: record.designation,
-        year: record.year,
-        prefectRank: record.rankCode,
-        memberNo: record.memberNo,
-        phone: record.phone,
-        email: record.email
-      })
-    })
-      .then(res => res.json())
-      .then(result => {
-        if (result && result.status === 'ok' && result.memberId) {
-          if (latestRecord) {
-            latestRecord.memberNo = result.memberNo;
-            latestRecord.displayId = result.memberId;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-            renderRegistryTable();
-          }
-          window.displayId = result.memberId;
-          const idInput = document.getElementById('memberId') || document.getElementById('displayId');
-          if (idInput) idInput.value = result.memberId;
-          const noInput = document.getElementById('memberNo');
-          if (noInput) noInput.value = result.memberNo;
-          if (typeof updateLiveCard === 'function') updateLiveCard();
-        }
-      })
-      .catch(err => console.warn('Cloud sync error:', err));
-  
-                    showToast(`Saved ${name} (${displayId}) & synced to Google Sheet!`);
+                    try {
+                        const res = await fetch(GOOGLE_SCRIPT_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({
+                                displayId: record.displayId,
+                                name: record.name,
+                                designation: record.designation,
+                                year: record.year,
+                                prefectRank: record.rankCode,
+                                memberNo: record.memberNo,
+                                phone: record.phone,
+                                email: record.email
+                            })
+                        });
+                        const result = await res.json();
+
+                        if (result && result.status === 'ok' && result.memberId) {
+                            if (latestRecord) {
+                                latestRecord.memberNo = result.memberNo;
+                                latestRecord.displayId = result.memberId;
+                                localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                                renderRegistryTable();
+                            }
+                            window.displayId = result.memberId;
+                            const idInput = document.getElementById('memberId') || document.getElementById('displayId');
+                            if (idInput) idInput.value = result.memberId;
+                            const noInput = document.getElementById('memberNo');
+                            if (noInput) noInput.value = result.memberNo;
+                            if (typeof updateLiveCard === 'function') updateLiveCard();
+
+                            showToast(`Saved ${name} (${result.memberId}) & synced to Google Sheet!`);
+                        } else {
+                            showToast(`Saved ${name} (${displayId}) & synced to Google Sheet!`);
+                        }
+                    } catch (err) {
+                        console.warn('Cloud sync error:', err);
+                        showToast(`Saved ${name} (${displayId}) locally (Sheet sync failed).`);
+                    }
                 } else {
                     showToast(`Saved ${name} (${displayId}) to local registry.`);
                 }
@@ -788,19 +794,19 @@ if (qrContainer) {
 
         // Handle Form Submit (Save + Download PDF)
         async function handleSaveAndDownload(event) {
-  event.preventDefault();
-  const saved = saveMemberToRegistry();
-  if (saved) {
-    // අලුත් ID එක Card/QR/Barcode වලට වැටිලා paint වෙනකල් ඉන්න
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    if (document.fonts && document.fonts.ready) {
-      await document.fonts.ready;
-    }
+            event.preventDefault();
+            const saved = await saveMemberToRegistry();
+            if (saved) {
+                // අලුත් ID එක Card/QR/Barcode වලට වැටිලා paint වෙනකල් ඉන්න
+                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                if (document.fonts && document.fonts.ready) {
+                    await document.fonts.ready;
+                }
 
-    await downloadIdPdf();
-    resetForm();
-  }
-}
+                await downloadIdPdf();
+                resetForm();
+            }
+        }
 
         // Reset Form for a New Member
         function resetForm() {
