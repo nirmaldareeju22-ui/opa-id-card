@@ -788,13 +788,19 @@ if (qrContainer) {
 
         // Handle Form Submit (Save + Download PDF)
         async function handleSaveAndDownload(event) {
-            event.preventDefault();
-            const saved = saveMemberToRegistry();
-            if (saved) {
-                await downloadIdPdf();
-                resetForm();
-            }
-        }
+  event.preventDefault();
+  const saved = saveMemberToRegistry();
+  if (saved) {
+    // අලුත් ID එක Card/QR/Barcode වලට වැටිලා paint වෙනකල් ඉන්න
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+
+    await downloadIdPdf();
+    resetForm();
+  }
+}
 
         // Reset Form for a New Member
         function resetForm() {
