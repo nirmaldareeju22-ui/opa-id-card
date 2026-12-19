@@ -837,14 +837,32 @@ if (qrContainer) {
             btn.disabled = true;
             btn.innerHTML = `<span class="animate-spin inline-block">⏳</span> Generating PDF...`;
 
+            const cardElement = document.getElementById('idCardCapture');
+            cardElement.classList.add('pdf-exporting');
+
             try {
-                const cardElement = document.getElementById('idCardCapture');
                 const canvas = await html2canvas(cardElement, {
                     scale: 3, // Balanced crisp print quality & browser stability
                     useCORS: true,
                     allowTaint: true,
                     backgroundColor: '#ffffff',
-                    logging: false
+                    logging: false,
+                    onclone: (clonedDoc) => {
+                        const memberIdEl = clonedDoc.getElementById('cardMemberId');
+                        if (memberIdEl) {
+                            memberIdEl.style.position = 'relative';
+                            memberIdEl.style.top = '-2px'; // අවශ්‍ය නම් -1px හෝ -3px කරන්න
+                            memberIdEl.style.lineHeight = '1';
+                            memberIdEl.style.margin = '0';
+
+                            const boxEl = memberIdEl.parentElement;
+                            if (boxEl) {
+                                boxEl.style.display = 'inline-flex';
+                                boxEl.style.alignItems = 'center';
+                                boxEl.style.justifyContent = 'center';
+                            }
+                        }
+                    }
                 });
 
                 const imgData = canvas.toDataURL('image/png');
@@ -869,6 +887,7 @@ if (qrContainer) {
                 console.error("PDF generation failed:", err);
                 showToast("Could not generate PDF. Please try again.");
             } finally {
+                cardElement.classList.remove('pdf-exporting');
                 btn.disabled = false;
                 btn.innerHTML = originalHTML;
             }
