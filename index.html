@@ -605,23 +605,6 @@
                 }
             }
 
-qrCodeInstance = new QRCode(qrContainer, {
-    text: qrPayload,
-    width: 138,
-    height: 138,
-    colorDark: '#000000',
-    colorLight: '#ffffff',
-    correctLevel: QRCode.CorrectLevel.M
-});
-                    } catch (e) {
-                        console.warn('QR generation error:', e);
-                    }
-                } else {
-                    qrContainer.innerHTML = '<span style="font-size:8px;color:#64748b;">NO QR JS</span>';
-                }
-            }
-        }
-
         // Scale the preview down on narrow phone screens (PDF export always uses the full 320x506 card)
         function fitCardToScreen() {
             const outer = document.getElementById('cardScaleOuter');
