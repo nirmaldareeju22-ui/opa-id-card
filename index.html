@@ -587,14 +587,17 @@
                 qrContainer.innerHTML = '';
                 if (typeof QRCode !== 'undefined') {
                     try {
-                        qrCodeInstance = new QRCode(qrContainer, {
-                            text: displayId,
-                            width: 138,
-                            height: 138,
-                            colorDark: '#000000',
-                            colorLight: '#ffffff',
-                            correctLevel: QRCode.CorrectLevel.M
-                        });
+                       const qrToken = (window.lastRegisteredQrToken || '').trim();
+const qrPayload = qrToken ? `OPA|${displayId}|${qrToken}` : displayId;
+
+qrCodeInstance = new QRCode(qrContainer, {
+    text: qrPayload,
+    width: 138,
+    height: 138,
+    colorDark: '#000000',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+});
                     } catch (e) {
                         console.warn('QR generation error:', e);
                     }
