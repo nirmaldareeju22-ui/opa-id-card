@@ -844,68 +844,102 @@ if (qrContainer) {
             showToast("Local registry cleared.");
         }
 
-        // High-Resolution CR80 PDF Capture & Download
-        async function downloadIdPdf() {
-            const btn = document.getElementById('downloadBtn');
-            const originalHTML = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = `<span class="animate-spin inline-block">⏳</span> Generating PDF...`;
+        // High-Resolution CR80 PDF Capture & Download (PC & Mobile Consistent)
+async function downloadIdPdf() {
+    const btn = document.getElementById('downloadBtn');
+    const originalHTML = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="animate-spin inline-block">⏳</span> Generating PDF...`;
 
-            const cardElement = document.getElementById('idCardCapture');
-            cardElement.classList.add('pdf-exporting');
+    const cardElement = document.getElementById('idCardCapture');
+    cardElement.classList.add('pdf-exporting');
 
-            try {
-                const canvas = await html2canvas(cardElement, {
-                    scale: 3, // Balanced crisp print quality & browser stability
-                    useCORS: true,
-                    allowTaint: true,
-                    backgroundColor: '#ffffff',
-                    logging: false,
-                    onclone: (clonedDoc) => {
-                        const memberIdEl = clonedDoc.getElementById('cardMemberId');
-                        if (memberIdEl) {
-                            memberIdEl.style.position = 'relative';
-                            memberIdEl.style.top = '-6px'; // අවශ්‍ය නම් -1px හෝ -3px කරන්න
-                            memberIdEl.style.lineHeight = '1';
-                            memberIdEl.style.margin = '0';
-
-                            const boxEl = memberIdEl.parentElement;
-                            if (boxEl) {
-                                boxEl.style.display = 'inline-flex';
-                                boxEl.style.alignItems = 'center';
-                                boxEl.style.justifyContent = 'center';
-                            }
-                        }
-                    }
-                });
-
-                const imgData = canvas.toDataURL('image/png');
-                const { jsPDF } = window.jspdf;
-
-                // Standard CR80 Vertical ID Card Dimensions in mm (54mm x 85.6mm)
-                const pdf = new jsPDF({
-                    orientation: 'portrait',
-                    unit: 'mm',
-                    format: [54, 85.6]
-                });
-
-                pdf.addImage(imgData, 'PNG', 0, 0, 54, 85.6);
-
-                const safeName = (document.getElementById('fullName').value.trim() || 'Member').replace(/[^a-zA-Z0-9]/g, '_');
-                const year = document.getElementById('batchYear').value || '2023';
-                const filename = `OPA_ID_${safeName}_${year}.pdf`;
-
-                pdf.save(filename);
-                showToast(`Downloaded ${filename}`);
-            } catch (err) {
-                console.error("PDF generation failed:", err);
-                showToast("Could not generate PDF. Please try again.");
-            } finally {
-                cardElement.classList.remove('pdf-exporting');
-                btn.disabled = false;
-                btn.innerHTML = originalHTML;
-            }
+    try {
+        // Wait for fonts & images to settle (especially on mobile)
+        if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
         }
+
+        const CARD_W = 320;
+        const CARD_H = 506;
+
+        const canvas = await html2canvas(cardElement, {
+            scale: 3,
+            useCORS: true,
+            allowTaint: true,
+            backgroundColor: '#ffffff',
+            logging: false,
+            width: CARD_W,
+            height: CARD_H,
+            windowWidth: 1280,
+            windowHeight: 900,
+            scrollX: 0,
+            scrollY: 0,
+            onclone: (clonedDoc) => {
+                const clonedCard = clonedDoc.getElementById('idCardCapture');
+                if (clonedCard) {
+                    clonedCard.style.width = `${CARD_W}px`;
+                    clonedCard.style.minWidth = `${CARD_W}px`;
+                    clonedCard.style.maxWidth = `${CARD_W}px`;
+                    clonedCard.style.height = `${CARD_H}px`;
+                    clonedCard.style.minHeight = `${CARD_H}px`;
+                    clonedCard.style.maxHeight = `${CARD_H}px`;
+                    clonedCard.style.transform = 'none';
+                    clonedCard.style.margin = '0';
+                    clonedCard.style.overflow = 'hidden';
+                }
+
+                // Reset any mobile parent scaling/scrolling inside clone
+                const parent = clonedCard ? clonedCard.parentElement : null;
+                if (parent) {
+                    parent.style.transform = 'none';
+                    parent.style.overflow = 'visible';
+                }
+
+                const memberIdEl = clonedDoc.getElementById('cardMemberId');
+                if (memberIdEl) {
+                    memberIdEl.style.position = 'relative';
+                    memberIdEl.style.top = '-6px';
+                    memberIdEl.style.lineHeight = '1';
+                    memberIdEl.style.margin = '0';
+
+                    const boxEl = memberIdEl.parentElement;
+                    if (boxEl) {
+                        boxEl.style.display = 'inline-flex';
+                        boxEl.style.alignItems = 'center';
+                        boxEl.style.justifyContent = 'center';
+                    }
+                }
+            }
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+
+        // Standard CR80 Vertical ID Card Dimensions in mm (54mm x 85.6mm)
+        const pdf = new jsPDF({
+            orientation: 'portrait',
+            unit: 'mm',
+            format: [54, 85.6]
+        });
+
+        pdf.addImage(imgData, 'PNG', 0, 0, 54, 85.6);
+
+        const safeName = (document.getElementById('fullName').value.trim() || 'Member').replace(/[^a-zA-Z0-9]/g, '_');
+        const year = document.getElementById('batchYear').value || '2023';
+        const filename = `OPA_ID_${safeName}_${year}.pdf`;
+
+        pdf.save(filename);
+        showToast(`Downloaded ${filename}`);
+    } catch (err) {
+        console.error("PDF generation failed:", err);
+        showToast("Could not generate PDF. Please try again.");
+    } finally {
+        cardElement.classList.remove('pdf-exporting');
+        btn.disabled = false;
+        btn.innerHTML = originalHTML;
+    }
+}
 
         // Attach Live Update Listeners
         ['fullName', 'designation', 'batchYear', 'memberNo', 'prefectRank', 'phone', 'email'].forEach(id => {
