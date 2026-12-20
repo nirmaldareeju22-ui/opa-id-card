@@ -425,7 +425,7 @@
 
         const STORAGE_KEY = 'opa_sgcc_registered_members_v1';
         // පියවර 1 හිදී ලැබුණු ඔබේ Google Apps Script Web App URL එක මෙතැනට Paste කරන්න
-        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzZ5fWfKEaPuxDXzgej2a8t84xyAJytQELOZT3JRX9E63UAKnG-j418TgZQZi2IZLvXfQ/exec'; 
+        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCeKkwJ4vYSK01H3KXHEbQ56xO21ApKhT7NV-oPjc1W2KooaEPv4daz4I9BsCa_rm34w/exec'; 
         let currentPhotoDataUrl = DEFAULT_AVATAR;
         let qrCodeInstance = null;
         let editingExistingId = null;
@@ -512,14 +512,17 @@
             }
 
             // Generate Live QR Code
-            const qrContainer = document.getElementById('qr-container');
-            qrContainer.innerHTML = '';
-            const qrPayload = displayId;
-
-            try {const qrContainer = document.getElementById('qr-container');
-const qrText = (typeof displayId !== 'undefined' && displayId)
+const qrContainer = document.getElementById('qr-container');
+const baseId = (typeof displayId !== 'undefined' && displayId)
     ? String(displayId).trim()
     : 'OPAGCC2012003C';
+
+const qrToken = (typeof getCurrentQrToken === 'function')
+    ? String(getCurrentQrToken(baseId) || '').trim()
+    : (window.currentQrToken ? String(window.currentQrToken).trim() : '');
+
+// Card එකේ ID එක විතරක් පෙනුණත්, QR එක ඇතුළේ ID + Random Token දෙකම යයි
+const qrText = qrToken ? `OPA|${baseId}|${qrToken}` : baseId;
 
 if (qrContainer) {
     qrContainer.innerHTML = '';
@@ -539,10 +542,7 @@ if (qrContainer) {
     } else {
         qrContainer.innerHTML = '<span style="font-size:8px;color:#64748b;">NO QR JS</span>';
     }
-}} catch (e) {
-    console.warn("QR generation error:", e);
 }
-        }
 
         // Photo Upload Handler
         document.getElementById('photoInput').addEventListener('change', function(event) {
