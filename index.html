@@ -521,7 +521,6 @@ const qrToken = (typeof getCurrentQrToken === 'function')
     ? String(getCurrentQrToken(baseId) || '').trim()
     : (window.currentQrToken ? String(window.currentQrToken).trim() : '');
 
-// Card එකේ ID එක විතරක් පෙනුණත්, QR එක ඇතුළේ ID + Random Token දෙකම යයි
 const qrText = qrToken ? `OPA|${baseId}|${qrToken}` : baseId;
 
 if (qrContainer) {
@@ -543,6 +542,7 @@ if (qrContainer) {
         qrContainer.innerHTML = '<span style="font-size:8px;color:#64748b;">NO QR JS</span>';
     }
 }
+        }
 
         // Photo Upload Handler
         document.getElementById('photoInput').addEventListener('change', function(event) {
