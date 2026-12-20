@@ -581,40 +581,28 @@
                 console.warn("Barcode generation error:", e);
             }
 
-            // Generate Live QR Code (payload = OPA|MemberID|Token when available)
-const qrContainer = document.getElementById('qr-container');
-if (qrContainer) {
-    qrContainer.innerHTML = '';
-    const memberCode = (typeof displayId !== 'undefined' && displayId)
-        ? String(displayId).trim()
-        : (document.getElementById('member-id-preview')?.textContent || '').trim();
-
-    const qrToken = String(window.lastRegisteredQrToken || '').trim();
-    const qrPayload = memberCode
-        ? (qrToken ? `OPA|${memberCode}|${qrToken}` : memberCode)
-        : 'OPA';
-
-    if (typeof QRCode !== 'undefined') {
-        try {
-            if (window.qrCodeInstance && typeof window.qrCodeInstance.clear === 'function') {
-                window.qrCodeInstance.clear();
+            // Generate Live QR Code (payload = official member ID)
+            const qrContainer = document.getElementById('qr-container');
+            if (qrContainer) {
+                qrContainer.innerHTML = '';
+                if (typeof QRCode !== 'undefined') {
+                    try {
+                        qrCodeInstance = new QRCode(qrContainer, {
+                            text: displayId,
+                            width: 138,
+                            height: 138,
+                            colorDark: '#000000',
+                            colorLight: '#ffffff',
+                            correctLevel: QRCode.CorrectLevel.M
+                        });
+                    } catch (e) {
+                        console.warn('QR generation error:', e);
+                    }
+                } else {
+                    qrContainer.innerHTML = '<span style="font-size:8px;color:#64748b;">NO QR JS</span>';
+                }
             }
-            window.qrCodeInstance = new QRCode(qrContainer, {
-                text: qrPayload,
-                width: 138,
-                height: 138,
-                colorDark: '#000000',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.M
-            });
-        } catch (e) {
-            console.warn('QR generation error:', e);
-            qrContainer.innerHTML = `<span style="font-size:9px;color:#b91c1c;">${qrPayload}</span>`;
         }
-    } else {
-        qrContainer.innerHTML = '<span style="font-size:8px;color:#64748b;">NO QR JS</span>';
-    }
-}
 
         // Scale the preview down on narrow phone screens (PDF export always uses the full 320x506 card)
         function fitCardToScreen() {
