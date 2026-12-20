@@ -49,19 +49,24 @@
             background-color: #f1f5f9;
             font-family: 'Inter', sans-serif;
         }
-        /* CR80 Vertical ID Card Dimensions scaled nicely for screen preview */
-        .id-card-wrapper {
-            width: 320px;
-            height: 506px; /* Exact CR80 ratio ~ 54mm x 85.6mm */
-            position: relative;
-            background: #ffffff;
-            box-shadow: 0 20px 35px -10px rgba(15, 31, 61, 0.25), 0 0 0 1px rgba(15, 31, 61, 0.08);
-            border-radius: 14px;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
+        /* CR80 Vertical ID Card Dimensions (Fixed for both PC & Mobile) */
+.id-card-wrapper {
+    width: 320px !important;
+    min-width: 320px !important;
+    max-width: 320px !important;
+    height: 506px !important;
+    min-height: 506px !important;
+    flex-shrink: 0 !important;
+    box-sizing: border-box;
+    position: relative;
+    background: #ffffff;
+    box-shadow: 0 20px 35px -10px rgba(15, 31, 61, 0.25), 0 0 0 1px rgba(15, 31, 61, 0.08);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
         /* Subtle guilloche-style geometric background pattern for security look */
         .id-bg-pattern {
             background-image: radial-gradient(rgba(15, 31, 61, 0.035) 1px, transparent 1px),
