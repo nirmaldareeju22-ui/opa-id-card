@@ -452,9 +452,25 @@
 
         const STORAGE_KEY = 'opa_sgcc_registered_members_v1';
         // පියවර 1 හිදී ලැබුණු ඔබේ Google Apps Script Web App URL එක මෙතැනට Paste කරන්න
-        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOUOGl0qtUG1ZO9yPr18vvIGD1Xobz1XxQzEpfmawh6rX_UO_iMe2cKmCXnzZntiFZEw/exec'; 
+        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxFkDoXb01Ynj6QN17TmcfrLmugIuC5HWq9cUVGBC_wFqU0F_dQT97WFCThPmvFhnjACg/exec'; 
         let currentPhotoDataUrl = DEFAULT_AVATAR;
         let qrCodeInstance = null;
+        // QR token that came from the Google Sheet (valid only for the ID it was issued for)
+        let currentQrToken = '';
+        let currentQrTokenFor = '';
+
+        // QR text = ONLY the token issued by the Google Sheet (short => big, easy-to-scan QR)
+        function buildQrPayload(displayId) {
+            if (currentQrToken && currentQrTokenFor === displayId) return currentQrToken;
+            return null; // no token from the Sheet yet
+        }
+
+        // Called after the Sheet answers: store its token and redraw the QR with it
+        function applyQrPayloadFromSheet(finalId, token) {
+            currentQrToken = token || '';
+            currentQrTokenFor = finalId || '';
+            updateLiveCard();
+        }
         let editingExistingId = null;
 
         // Calculate the next unique 3-digit sequence number based on registry
@@ -581,16 +597,19 @@
                 console.warn("Barcode generation error:", e);
             }
 
-            // Generate Live QR Code (payload = official member ID)
+            // Generate Live QR Code (payload = token that the Google Sheet issued)
             const qrContainer = document.getElementById('qr-container');
             if (qrContainer) {
                 qrContainer.innerHTML = '';
-                if (typeof QRCode !== 'undefined') {
+                const qrPayload = buildQrPayload(displayId);
+                if (!qrPayload) {
+                    qrContainer.innerHTML = '<span style="font-size:7px;line-height:1.1;color:#64748b;text-align:center;">QR after<br>SAVE</span>';
+                } else if (typeof QRCode !== 'undefined') {
                     try {
                         qrCodeInstance = new QRCode(qrContainer, {
-                            text: displayId,
-                            width: 138,
-                            height: 138,
+                            text: qrPayload,
+                            width: 276,
+                            height: 276,
                             colorDark: '#000000',
                             colorLight: '#ffffff',
                             correctLevel: QRCode.CorrectLevel.M
@@ -718,13 +737,17 @@
             }[c]));
         }
 
-        // Save Current Form Entry (the Google Sheet decides the final unique number)
+        // Save Current Form Entry (the Google Sheet decides the final unique number AND the QR token)
         let isSaving = false;
         async function saveMemberToRegistry() {
             if (isSaving) return false;
             const name = document.getElementById('fullName').value.trim();
             if (!name) {
                 showToast("Please enter the member's full name.");
+                return false;
+            }
+            if (!isCloudEnabled()) {
+                showToast('Google Script URL is not set - the QR token cannot be created.');
                 return false;
             }
             isSaving = true;
@@ -745,152 +768,82 @@
                     return false;
                 }
 
-                const payload = {
-                    action: isEdit ? 'update' : 'register',
-                    year,
-                    rawNo,
-                    rankCode,
-                    displayId,
-                    name,
-                    designation,
-                    phone,
-                    email
-                };
-
-                const res = await fetch(GOOGLE_SCRIPT_URL, {
-                    method: 'POST',
-                    body: JSON.stringify(payload)
-                });
-                const text = await res.text();
-                let data = {};
-                try { data = JSON.parse(text); } catch (_) {}
-
-                if (data && (data.ok || data.status === 'ok')) {
-                    const finalId = String(data.memberId || data.displayId || displayId).trim();
-                    const token = String(data.qrToken || '').trim();
-
-                    window.lastRegisteredMemberId = finalId;
-                    window.lastRegisteredQrToken = token;
-
-                    const members = getRegistry();
-                    const idx = members.findIndex(m => m.displayId === displayId || m.displayId === finalId);
-                    const record = {
-                        displayId: finalId,
-                        name,
-                        designation,
-                        year,
-                        phone,
-                        email,
-                        qrToken: token
-                    };
-                    if (idx !== -1) {
-                        members[idx] = { ...members[idx], ...record };
-                    } else {
-                        members.unshift(record);
-                    }
-                    setRegistry(members);
-
-                    const memberIdEl = document.getElementById('member-id-preview');
-                    if (memberIdEl) memberIdEl.textContent = finalId;
-
-                    if (typeof applyQrPayloadFromSheet === 'function') {
-                        applyQrPayloadFromSheet(finalId, token);
-                    } else {
-                        updateLiveCard();
-                    }
-                    renderRegistryTable();
-                    showToast('Saved to Google Sheet & QR updated.');
-                    return true;
-                }
-
-                showToast((data && data.error) || 'Could not save to Google Sheet.');
-                return false;
-            } catch (err) {
-                console.error('Save error:', err);
-                showToast('Network/Script error while saving.');
-                return false;
-            } finally {
-                isSaving = false;
-                document.querySelectorAll('#memberForm button').forEach(b => b.disabled = false);
-            }
-        }
-
-                // Quick local duplicate check
-                if (!isEdit && getRegistry().some(m => m.displayId === displayId)) {
-                    const nextSeq = getNextSeqNumber();
-                    document.getElementById('memberNo').value = nextSeq;
-                    updateLiveCard();
-                    showToast(`Duplicate ID (${displayId}) prevented! Switched to next available number: ${nextSeq}.`);
+                showToast('Syncing official ID & QR token with Google Sheet...');
+                let data = null;
+                try {
+                    const res = await fetch(GOOGLE_SCRIPT_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: isEdit ? 'update' : 'register',
+                            displayId, name, designation, year,
+                            rawNo, memberNo: rawNo, rankCode, prefectRank: rankCode,
+                            phone, email, isEdit
+                        })
+                    });
+                    const text = await res.text();
+                    try { data = JSON.parse(text); } catch (_) { data = null; }
+                } catch (err) {
+                    console.warn('Cloud sync error:', err);
+                    showToast('Could not reach Google Sheet. Check your internet and try again (nothing was saved).');
                     return false;
                 }
 
-                // Send to Google Sheet FIRST and use the number it returns (works for many phones at once)
-                let syncNote = '';
-                if (isCloudEnabled()) {
-                    showToast("Syncing official ID with Google Sheet...");
-                    let data = null;
-                    try {
-                        const res = await fetch(GOOGLE_SCRIPT_URL, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                            body: JSON.stringify({
-                                displayId, name, designation, year,
-                                prefectRank: rankCode, memberNo: rawNo,
-                                phone, email, isEdit
-                            })
-                        });
-                        try { data = await res.json(); } catch (_) { data = null; }
-                    } catch (err) {
-                        console.warn('Cloud sync error:', err);
-                        showToast("Could not reach Google Sheet. Check your internet and try again (nothing was saved).");
-                        return false;
-                    }
-
-                    if (data && (data.ok === true || data.status === 'ok')) {
-                        const newId = data.displayId || data.memberId;
-                        if (newId && data.memberNo != null && newId !== displayId) {
-                            const oldId = displayId;
-                            rawNo = String(data.memberNo).padStart(3, '0');
-                            displayId = newId;
-                            document.getElementById('memberNo').value = rawNo;
-                            updateLiveCard();
-                            syncNote = ` (${oldId} was already used on another device)`;
-                        }
-                    } else if (data && data.ok === false) {
-                        showToast("Google Sheet error: " + (data.error || 'unknown') + " (nothing was saved).");
-                        return false;
-                    } else {
-                        syncNote = ' (Apps Script is old - please update it so numbers stay unique)';
-                    }
+                if (!data || !(data.ok === true || data.status === 'ok')) {
+                    showToast('Google Sheet error: ' + ((data && data.error) || 'no valid reply - re-deploy the Apps Script') + ' (nothing was saved).');
+                    return false;
                 }
+
+                const token = String(data.qrToken || data.token || '').trim();
+                if (!token) {
+                    showToast('Google Sheet did not send a QR token. Update the Apps Script (new version) and try again.');
+                    return false;
+                }
+
+                // The Sheet may have changed the number if another phone used it first
+                const finalId = String(data.displayId || data.memberId || displayId).trim();
+                let syncNote = '';
+                if (finalId !== displayId) {
+                    const oldId = displayId;
+                    if (data.memberNo != null) rawNo = String(data.memberNo).padStart(3, '0');
+                    displayId = finalId;
+                    document.getElementById('memberNo').value = rawNo;
+                    syncNote = ` (${oldId} was already used on another device)`;
+                }
+
+                // Put the Sheet's token into the QR
+                applyQrPayloadFromSheet(finalId, token);
 
                 const record = {
                     name, designation, year,
-                    memberNo: rawNo, rankCode, displayId,
+                    memberNo: rawNo, rankCode, displayId: finalId,
                     phone, email,
+                    qrToken: token,
                     photo: currentPhotoDataUrl,
                     createdAt: new Date().toISOString()
                 };
 
                 const members = getRegistry();
-                const existingIdx = members.findIndex(m => m.displayId === displayId);
+                const existingIdx = members.findIndex(m => m.displayId === finalId || (isEdit && m.displayId === editingExistingId));
                 if (existingIdx >= 0) {
-                    members[existingIdx] = record;
+                    members[existingIdx] = { ...members[existingIdx], ...record };
                 } else {
                     members.unshift(record);
                 }
 
                 if (!setRegistry(members)) {
-                    showToast("Saved to Google Sheet, but this device storage is full (photo too large).");
+                    showToast('Saved to Google Sheet & QR updated, but this device storage is full (photo too large).');
                     editingExistingId = null;
-                    return isCloudEnabled();
+                    return true;
                 }
                 renderRegistryTable();
                 editingExistingId = null;
-                showToast(isCloudEnabled()
-                    ? `Saved ${name} (${displayId}) & synced to Google Sheet!${syncNote}`
-                    : `Saved ${name} (${displayId}) to local registry.`);
+                showToast(`Saved ${name} (${finalId}) & QR token received from Google Sheet!${syncNote}`);
                 return true;
+            } catch (err) {
+                console.error('Save error:', err);
+                showToast('Network/Script error while saving.');
+                return false;
             } finally {
                 isSaving = false;
                 document.querySelectorAll('#memberForm button').forEach(b => b.disabled = false);
@@ -969,6 +922,8 @@
             document.getElementById('phone').value = m.phone || '';
             document.getElementById('email').value = m.email || '';
             currentPhotoDataUrl = m.photo || DEFAULT_AVATAR;
+            currentQrToken = m.qrToken || '';
+            currentQrTokenFor = m.qrToken ? m.displayId : '';
 
             updateLiveCard();
             if (autoDownload) {
@@ -1006,6 +961,8 @@
             document.getElementById('email').value = '';
             currentPhotoDataUrl = DEFAULT_AVATAR;
             document.getElementById('photoInput').value = '';
+            currentQrToken = '';
+            currentQrTokenFor = '';
             applyNextAutoSeqNumber();
         }
 
