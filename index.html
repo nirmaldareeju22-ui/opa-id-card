@@ -475,13 +475,11 @@
 
         // Calculate the next unique 3-digit sequence number based on registry
         function getNextSeqNumber() {
-            const members = getRegistry();
+            // fallback only (offline): highest number on this device + 1
             let maxSeq = 0;
-            members.forEach(m => {
+            getRegistry().forEach(m => {
                 const num = parseInt(m.memberNo, 10);
-                if (!isNaN(num) && num > maxSeq) {
-                    maxSeq = num;
-                }
+                if (!isNaN(num) && num > maxSeq) maxSeq = num;
             });
             return String(maxSeq + 1).padStart(3, '0');
         }
@@ -509,10 +507,11 @@
             const memberNoEl = document.getElementById('memberNo');
             memberNoEl.value = getNextSeqNumber();
             updateLiveCard();
-            // Then raise it to the Sheet's number if another phone already used it
+            // Then use the Sheet's number (highest + 1)
             fetchServerNextSeq().then(serverSeq => {
                 if (!serverSeq || editingExistingId) return;
-                if (parseInt(serverSeq, 10) > parseInt(memberNoEl.value, 10)) {
+                // the Google Sheet is the truth: highest number in the sheet + 1 (001 again if the sheet is empty)
+                if (serverSeq !== memberNoEl.value) {
                     memberNoEl.value = serverSeq;
                     updateLiveCard();
                 }
@@ -759,14 +758,7 @@
                 let { year, rawNo, rankCode, displayId } = getFormattedMemberId();
                 const isEdit = editingExistingId === displayId;
 
-                // Quick local duplicate check
-                if (!isEdit && getRegistry().some(m => m.displayId === displayId)) {
-                    const nextSeq = getNextSeqNumber();
-                    document.getElementById('memberNo').value = nextSeq;
-                    updateLiveCard();
-                    showToast(`Duplicate ID (${displayId}) prevented! Switched to next available number: ${nextSeq}.`);
-                    return false;
-                }
+                // (no local duplicate check: the Google Sheet decides which numbers are free)
 
                 showToast('Syncing official ID & QR token with Google Sheet...');
                 let data = null;
