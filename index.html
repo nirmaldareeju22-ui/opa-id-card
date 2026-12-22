@@ -120,6 +120,8 @@
         .card-qr-col { width: 52px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
         #qr-container { width: 46px; height: 46px; background: #ffffff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
         #qr-container img, #qr-container canvas { width: 100% !important; height: 100% !important; object-fit: contain; }
+        #qr-container canvas { display: block !important; }
+        #qr-container img { display: none !important; }
         .card-foot-gold { position: relative; z-index: 10; flex-shrink: 0; height: 2px; background: #d4af37; }
         .card-foot      { position: relative; z-index: 10; flex-shrink: 0; height: 14px; background: #0f1f3d; }
         .card-foot-gold, .card-foot, .card-rule, .card-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -764,22 +766,40 @@
 
                 showToast('Syncing official ID & QR token with Google Sheet...');
                 let data = null;
-                try {
-                    const res = await fetch(GOOGLE_SCRIPT_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({
-                            action: isEdit ? 'update' : 'register',
-                            displayId, name, designation, year,
-                            rawNo, memberNo: rawNo, rankCode, prefectRank: rankCode,
-                            phone, email, isEdit
-                        })
-                    });
-                    const text = await res.text();
-                    try { data = JSON.parse(text); } catch (_) { data = null; }
-                } catch (err) {
-                    console.warn('Cloud sync error:', err);
-                    showToast('Could not reach Google Sheet. Check your internet and try again (nothing was saved).');
+                // same reqId on every retry => the Sheet never creates a second row for one click
+                const reqId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+                const bodyText = JSON.stringify({
+                    action: isEdit ? 'update' : 'register',
+                    reqId,
+                    displayId, name, designation, year,
+                    rawNo, memberNo: rawNo, rankCode, prefectRank: rankCode,
+                    phone, email, isEdit
+                });
+                for (let attempt = 1; attempt <= 4; attempt++) {
+                    const ctl = new AbortController();
+                    const timer = setTimeout(() => ctl.abort(), 110000);
+                    try {
+                        const res = await fetch(GOOGLE_SCRIPT_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: bodyText,
+                            signal: ctl.signal
+                        });
+                        const text = await res.text();
+                        try { data = JSON.parse(text); } catch (_) { data = null; }
+                    } catch (err) {
+                        console.warn('Cloud sync error (attempt ' + attempt + '):', err);
+                        data = null;
+                    } finally {
+                        clearTimeout(timer);
+                    }
+                    const retry = (!data) || (data && data.busy);
+                    if (!retry || attempt === 4) break;
+                    showToast('Many people are registering - waiting for the Google Sheet (try ' + (attempt + 1) + '/4)...');
+                    await new Promise(r => setTimeout(r, 2000 + Math.random() * 3000));
+                }
+                if (!data) {
+                    showToast('Could not reach Google Sheet. Check your internet and press Save again (it will not create a duplicate).');
                     return false;
                 }
 
@@ -802,7 +822,7 @@
                     if (data.memberNo != null) rawNo = String(data.memberNo).padStart(3, '0');
                     displayId = finalId;
                     document.getElementById('memberNo').value = rawNo;
-                    syncNote = ` (${oldId} was already used on another device)`;
+                    syncNote = ` (number ${rawNo} assigned by the Google Sheet)`;
                 }
 
                 // Put the Sheet's token into the QR
@@ -920,7 +940,10 @@
             currentQrTokenFor = m.qrToken ? m.displayId : '';
 
             updateLiveCard();
-            if (autoDownload) {
+            if (autoDownload && !m.qrToken) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                showToast('This member has no QR token on this device. Press "Save & Download" to get it from the Google Sheet.');
+            } else if (autoDownload) {
                 setTimeout(() => downloadIdPdf(), 250);
             } else {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
